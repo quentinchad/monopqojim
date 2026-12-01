@@ -4,7 +4,7 @@
 export const OPTIONS = {
   build: { slim: 'Mince', normal: 'Normal', athletic: 'Athlétique', muscular: 'Bodybuilder', heavy: 'Corpulent' },
   hair: {
-    bald: 'Chauve', buzz: 'Rasé court', short: 'Courts', receding: 'Dégarnis', slick: 'Plaqués en arrière', side: 'Raie sur le côté',
+    bald: 'Chauve', crown: 'Couronne (chauve dessus)', buzz: 'Rasé court', short: 'Courts', receding: 'Dégarnis', slick: 'Plaqués en arrière', side: 'Raie sur le côté',
     quiff: 'Houppe', swoop: 'Mèche gonflée', messy: 'En bataille', curly: 'Bouclés', long: 'Longs', dreads: 'Dreadlocks',
   },
   beard: {

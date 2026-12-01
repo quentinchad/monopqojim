@@ -144,6 +144,12 @@ function buildHair(head, c, R) {
     case 'bald': return;
     case 'buzz': cap(R * 1.035, 1.35, -0.45, 1.01, 1.07, 1.01); return;
     case 'receding': cap(R * 1.05, 1.42, -0.62, 1.03, 1.05, 1.04); return;
+    case 'crown': {
+      // chauve sur le dessus : une couronne de cheveux courts sur les côtés et l'arrière, le front dégagé
+      const ring = add(head, new THREE.SphereGeometry(R * 1.03, 40, 12, Math.PI / 2 + 1.35, Math.PI * 2 - 2.7, 0.95, 0.6), mat);
+      ring.scale.set(1.01, 1.04, 1.01);
+      return;
+    }
     case 'slick': cap(R * 1.05, 1.45, -0.62, 1.02, 1.04, 1.06); return;
     case 'side': {
       cap(R * 1.05, 1.42, -0.45, 1.02, 1.04, 1.03);

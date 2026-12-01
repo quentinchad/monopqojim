@@ -934,6 +934,7 @@ export class Game {
       case 'jailCard': p.jailCards.push(card.id); break;
       case 'kamikazeCard': p.kamikazeCards.push(card.id); break;
       case 'subprime': this.startCrisis(p); break;
+      case 'baldChase': this.baldChase(p); break;
       case 'jail': this.sendToJail(p, 'card'); break;
       case 'repairs': {
         let total = 0;
@@ -1354,6 +1355,22 @@ export class Game {
       p.abandonAt = Date.now() + this.settings.abandonDelay * 1000;
     }
     if (this.phase === 'playing') { this.checkPauseVotes(); this.checkStockVotes(); }
+  }
+
+  // ---------- carte des chauves ----------
+  // ils prennent jusqu'à 200 $, sans jamais mettre le joueur dans le négatif (l'argent disparaît chez le coiffeur)
+  baldChase(p) {
+    const amount = Math.min(RULES.BALD_STEAL, Math.max(0, Math.floor(p.money)));
+    p.money -= amount;
+    this.st(p).baldRobbed = (this.st(p).baldRobbed || 0) + amount;
+    this.addLog(amount
+      ? `💈 Des chauves prennent ${p.name} en chasse et lui volent ${amount} $ pour leurs frais de coiffeur`
+      : `💈 Des chauves prennent ${p.name} en chasse… mais ses poches sont vides`, p.id);
+    this.addEvent('baldChase', {
+      pid: p.id, amount,
+      text: amount ? `💈 ${p.name} se fait détrousser de ${amount} $ par une bande de chauves !` : `💈 Les chauves ne trouvent rien sur ${p.name} !`,
+    });
+    this.animUntil = Math.max(this.animUntil || 0, Date.now() + 12000);
   }
 
   // ---------- crise des subprimes ----------

@@ -28,6 +28,8 @@ export const RULES = {
   STOCK_RECOVERY: 0.1, // après la crise, ils remontent de 10 % de la mise par tour de table
   // Kamikaze : en faisant faillite, on fait sauter les bâtiments de sa case et des cases voisines
   KAMIKAZE_RANGE: 1,
+  // Caisse de communauté : une bande de chauves vous détrousse pour payer leurs frais de coiffeur
+  BALD_STEAL: 200,
   // Goulag : argent rendu au gagnant du combat
   GOULAG_RETURN_MONEY: 1000,
   MAX_PLAYERS: 16,

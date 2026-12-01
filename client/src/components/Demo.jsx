@@ -27,6 +27,7 @@ const GoulagCinematic = lazy(() => import('./GoulagCinematic.jsx'));
 const JailVisitCinematic = lazy(() => import('./JailVisitCinematic.jsx'));
 const VichyCinematic = lazy(() => import('./VichyCinematic.jsx'));
 const SubprimeCinematic = lazy(() => import('./SubprimeCinematic.jsx'));
+const BaldChaseCinematic = lazy(() => import('./BaldChaseCinematic.jsx'));
 const Board3D = lazy(() => import('./Board3D.jsx'));
 
 const SayMyNameCinematic = lazy(() => import('./SayMyNameCinematic.jsx'));
@@ -153,6 +154,7 @@ export default function Demo() {
   const [visit, setVisit] = useState(null); // { id, skins }
   const [vichy, setVichy] = useState(null); // { id, skins }
   const [subprime, setSubprime] = useState(null); // { id, characters }
+  const [bald, setBald] = useState(null); // { id, skin }
   const [kamikaze, setKamikaze] = useState(null); // évènement kamikaze + état de la partie après l'explosion
   const [podiumCount, setPodiumCount] = useState(5);
   const [smnColor, setSmnColor] = useState(PLAYER_COLORS[0]);
@@ -333,6 +335,15 @@ export default function Demo() {
         </section>
 
         <section className="panel">
+          <h3>💈 Les chauves (cinématique 3D)</h3>
+          <p className="muted">Carte Caisse de communauté : une bande de chauves sort du salon de coiffure, vous prend en chasse et vous détrousse de {RULES.BALD_STEAL} $ (ou de ce qu’il vous reste) pour leurs frais de coiffeur.</p>
+          <div className="row" style={{ justifyContent: 'flex-start' }}>
+            <button className="btn primary" onClick={() => setBald({ id: Date.now(), skin: null })}>▶ Pion classique</button>
+            <button className="btn" onClick={() => setBald({ id: Date.now(), skin: { ...randomBotSkin(), v: 1 } })}>🎲 Personnage au hasard</button>
+          </div>
+        </section>
+
+        <section className="panel">
           <h3>📉 Crise des subprimes (cinématique 3D)</h3>
           <p className="muted">Carte Chance : orage sur Wall Street, le graphique de la bourse s’effondre et tous les joueurs pleurent. Ensuite, loyers et revente des bâtiments sont divisés par 2 pendant {RULES.CRISIS_ROUNDS} tours de table.</p>
           <div className="row" style={{ justifyContent: 'flex-start' }}>
@@ -442,6 +453,12 @@ export default function Demo() {
         <Suspense fallback={<div className="cinematic-overlay"><div className="loading3d">Chargement…</div></div>}>
           <GoulagCinematic event={{ id: goulag.id, type: 'goulag', pid: 'me' }} onEnd={() => setGoulag(null)}
             state={{ ...boardState, id: 'DEMO', players: boardState.players.map((p) => (p.id === 'me' ? { ...p, skin: goulag.skin } : p)) }} />
+        </Suspense>
+      )}
+      {bald && (
+        <Suspense fallback={<div className="cinematic-overlay"><div className="loading3d">Chargement…</div></div>}>
+          <BaldChaseCinematic event={{ id: bald.id, type: 'baldChase', pid: 'me', amount: RULES.BALD_STEAL }} onEnd={() => setBald(null)}
+            state={{ ...boardState, id: 'DEMO', players: boardState.players.map((p) => (p.id === 'me' ? { ...p, skin: bald.skin } : p)) }} />
         </Suspense>
       )}
       {subprime && (

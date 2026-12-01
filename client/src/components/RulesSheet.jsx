@@ -104,6 +104,9 @@ export function RulesSheet({ settings, onClose }) {
               <li>Sauf si une crise des subprimes tombe : le placement perd la moitié de sa valeur, reste gelé pendant la crise, puis remonte peu à peu jusqu’à votre mise (sans gain). Vous pouvez aussi le revendre à perte tout de suite.</li>
             </ul>
           </Section>
+          <Section icon="💈" title="Les chauves">
+            <p>Carte Caisse de communauté : une bande de chauves vous prend en chasse et vous détrousse de {RULES.BALD_STEAL} $ (ou de ce qu’il vous reste, sans jamais vous mettre dans le négatif) pour payer leurs frais de coiffeur.</p>
+          </Section>
           <Section icon="💣" title="Kamikaze">
             <p>Carte Chance que l’on garde en main. Si vous faites faillite, vous pouvez tout faire sauter : les bâtiments de votre case et des deux cases voisines sont détruits, quel que soit leur propriétaire.</p>
           </Section>

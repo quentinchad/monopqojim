@@ -559,6 +559,41 @@ export function kamikazeSound({ boom = 4.2, duration = 8.5 } = {}) {
   return b;
 }
 
+// Chauves : clochette du salon, sifflotement, alerte, course-poursuite comique, bagarre et tiroir-caisse
+export function baldChaseSound({ out: tOut = 1.6, catchAt = 6.2, after = 7.8, duration = 10.5 } = {}) {
+  const b = bus();
+  const out = b.out;
+  if (!out) return b;
+  // promenade : il sifflote
+  [[784, 0], [988, 0.25], [1175, 0.5], [988, 0.75], [880, 1.0]].forEach(([f, d]) => tone({ out, at: d, f, dur: 0.2, vol: 0.05, attack: 0.03 }));
+  // la porte du salon et sa clochette
+  for (let k = 0; k < 3; k++) tone({ out, at: tOut - 0.1 + k * 0.07, f: 2637, dur: 0.25, type: 'triangle', vol: 0.06 });
+  noise({ out, at: tOut - 0.1, dur: 0.12, vol: 0.25, type: 'lowpass', f: 900 });
+  // l'alerte « ! »
+  tone({ out, at: tOut + 0.05, f: 880, f2: 1320, dur: 0.18, type: 'square', vol: 0.06, lp: 3000 });
+  // musique de poursuite : basse qui galope et petite mélodie
+  const bass = [110, 110, 165, 110, 147, 110, 165, 196];
+  for (let t = tOut + 0.3, i = 0; t < catchAt; t += 0.16, i++) {
+    tone({ out, at: t, f: bass[i % bass.length], dur: 0.12, type: 'square', vol: 0.05, lp: 700 });
+    if (i % 2 === 0) noise({ out, at: t, dur: 0.03, vol: 0.12, type: 'lowpass', f: 600 }); // pas de course
+  }
+  [[659, 0], [784, 0.32], [880, 0.64], [784, 0.96], [659, 1.28], [587, 1.6], [659, 1.92], [523, 2.24]].forEach(([f, d]) => {
+    tone({ out, at: tOut + 0.5 + d, f, dur: 0.24, type: 'square', vol: 0.03, lp: 2500 });
+  });
+  // la mêlée : coups, cris, bruits de bagarre de dessin animé
+  for (let i = 0; i < 16; i++) {
+    const at = catchAt + i * ((after - catchAt) / 16) + Math.random() * 0.05;
+    noise({ out, at, dur: 0.07, vol: 0.3, type: 'lowpass', f: 500 + Math.random() * 600 });
+    if (i % 3 === 0) tone({ out, at, f: 300 + Math.random() * 300, f2: 120, dur: 0.12, type: 'triangle', vol: 0.08 });
+  }
+  // tiroir-caisse : « ka-ching ! »
+  noise({ out, at: after + 0.1, dur: 0.08, vol: 0.2, type: 'bandpass', f: 2000, q: 2 });
+  for (const f of [2093, 2637]) tone({ out, at: after + 0.2, f, dur: 0.6, type: 'triangle', vol: 0.07 });
+  // petite note triste pour la victime
+  tone({ out, at: after + 1.2, f: 392, f2: 294, dur: 1.2, type: 'sawtooth', vol: 0.05, lp: 900, attack: 0.05 });
+  return b;
+}
+
 export function eventSound(type) {
   const fn = {
     card: sfx.card, traffic: sfx.traffic, pot: sfx.pot, swap: sfx.swap, goulag: sfx.goulag,

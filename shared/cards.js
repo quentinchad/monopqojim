@@ -45,5 +45,6 @@ export const CHEST_CARDS = [
   { id: 'h_consult', text: 'Honoraires de consultant : recevez 25 $.', action: { kind: 'money', amount: 25 } },
   { id: 'h_repairs', text: 'Travaux de voirie : payez 40 $ par maison et 115 $ par hôtel.', action: { kind: 'repairs', house: 40, hotel: 115 } },
   { id: 'h_beauty', text: 'Deuxième prix de beauté : recevez 10 $.', action: { kind: 'money', amount: 10 } },
+  { id: 'h_bald', text: '💈 Une bande de chauves vous prend en chasse et vous détrousse de 200 $ (ou de ce qu’il vous reste) pour payer leurs frais de coiffeur !', action: { kind: 'baldChase' } },
   { id: 'h_inherit', text: 'Vous héritez de 100 $.', action: { kind: 'money', amount: 100 } },
 ];

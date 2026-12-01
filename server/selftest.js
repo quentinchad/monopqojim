@@ -600,3 +600,27 @@ if (!stats.botOffers || !stats.botCounters || !stats.botDeals) throw new Error('
   if (!invested) throw new Error('les bots ne placent jamais en bourse');
   console.log('bots en bourse OK :', invested, 'placements,', crises, 'crises,', kamikazes, 'kamikazes');
 }
+
+// Caisse de communauté « chauves » : 200 $ volés, jamais plus que ce qui reste
+{
+  const assert = (c, m) => { if (!c) throw new Error(m); };
+  const game = new Game('BALD');
+  const a = game.addPlayer({ name: 'A', token: 'a' });
+  game.addPlayer({ name: 'B', token: 'b' });
+  game.hostId = a.id;
+  game.start(a.id);
+  const p = game.current;
+  p.money = 500;
+  game.decks.chest = ['h_bald', ...game.decks.chest.filter((x) => x !== 'h_bald')];
+  game.drawCard(p, 'chest');
+  game.handle(p.id, { type: 'cardOk' });
+  assert(p.money === 300, 'vol de 200 $');
+  assert(game.events.some((e) => e.type === 'baldChase' && e.amount === 200), 'cinématique des chauves');
+  p.money = 70;
+  game.applyCard(p, { action: { kind: 'baldChase' } });
+  assert(p.money === 0, 'ils prennent ce qui reste');
+  p.money = -50;
+  game.applyCard(p, { action: { kind: 'baldChase' } });
+  assert(p.money === -50, 'rien à voler quand on est dans le négatif');
+  console.log('chauves OK');
+}

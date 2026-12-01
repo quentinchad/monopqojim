@@ -32,7 +32,7 @@ const SkinEditor = lazy(() => import('./SkinEditor.jsx'));
 const PodiumCinematic = lazy(() => import('./PodiumCinematic.jsx'));
 const SayMyNameCinematic = lazy(() => import('./SayMyNameCinematic.jsx'));
 const SAY_MY_NAME_MS = 18000;
-const CINEMATICS = ['busted', 'hijack', 'delivery', 'goulag', 'jailVisit', 'vichy', 'subprime', 'kamikaze'];
+const CINEMATICS = ['busted', 'hijack', 'delivery', 'goulag', 'jailVisit', 'vichy', 'subprime', 'kamikaze', 'baldChase'];
 const GoulagCinematic = lazy(() => import('./GoulagCinematic.jsx'));
 const JailVisitCinematic = lazy(() => import('./JailVisitCinematic.jsx'));
 const JAIL_VISIT_MS = 13300; // durée de la cinématique (VISIT_DURATION dans jailVisit.js)
@@ -40,6 +40,8 @@ const VichyCinematic = lazy(() => import('./VichyCinematic.jsx'));
 const VICHY_MS = 9500; // durée de la cinématique (VICHY_DURATION dans vichy.js)
 const SubprimeCinematic = lazy(() => import('./SubprimeCinematic.jsx'));
 const SUBPRIME_MS = 10500; // durée de la cinématique (SUBPRIME_DURATION dans subprime.js)
+const BaldChaseCinematic = lazy(() => import('./BaldChaseCinematic.jsx'));
+const BALD_MS = 10500; // durée de la cinématique (BALD_DURATION dans baldChase.js)
 const GOULAG_MS = 12200;
 
 // File d'attente des évènements marquants (cartes, détournements, goulag…)
@@ -82,6 +84,7 @@ function useEventQueue(events, paused) {
           : ev?.type === 'jailVisit' ? JAIL_VISIT_MS + 4000
           : ev?.type === 'vichy' ? VICHY_MS + 4000
           : ev?.type === 'subprime' ? SUBPRIME_MS + 4000
+          : ev?.type === 'baldChase' ? BALD_MS + 4000
           : ev?.type === 'kamikaze' ? (KAMIKAZE_DURATION + 4) * 1000
           : ev?.type === 'card' ? 6500 : 5000;
     const to = setTimeout(() => remove(activeId), ms);
@@ -171,7 +174,7 @@ export default function Game({ state, me, onLeave }) {
     }
   }
   // la cinématique remplace la bannière pour les détournements
-  const cinematic = (event?.type === 'hijack' && event.from != null) || ['busted', 'delivery', 'goulag', 'jailVisit', 'vichy', 'subprime', 'kamikaze'].includes(event?.type) ? event : null;
+  const cinematic = (event?.type === 'hijack' && event.from != null) || ['busted', 'delivery', 'goulag', 'jailVisit', 'vichy', 'subprime', 'kamikaze', 'baldChase'].includes(event?.type) ? event : null;
   // la carte que je dois valider est déjà affichée au centre, avec son bouton
   const myCard = event?.type === 'card' && event.pid === me && state.turn?.pending?.type === 'card';
   const bannerEvent = cinematic || myCard ? null : event;
@@ -263,6 +266,11 @@ export default function Game({ state, me, onLeave }) {
       {cinematic?.type === 'hijack' && <HijackCinematic event={cinematic} state={state} positions={positions} onEnd={nextEvent} />}
       {cinematic?.type === 'busted' && <BustedCinematic event={cinematic} state={state} positions={positions} onEnd={nextEvent} />}
       {cinematic?.type === 'kamikaze' && <KamikazeCinematic event={cinematic} state={state} positions={positions} onEnd={nextEvent} />}
+      {cinematic?.type === 'baldChase' && (
+        <Suspense fallback={<div className="cinematic-overlay"><div className="loading3d">Chargement…</div></div>}>
+          <BaldChaseCinematic event={cinematic} state={state} onEnd={nextEvent} />
+        </Suspense>
+      )}
       {cinematic?.type === 'subprime' && (
         <Suspense fallback={<div className="cinematic-overlay"><div className="loading3d">Chargement…</div></div>}>
           <SubprimeCinematic event={cinematic} state={state} onEnd={nextEvent} />
