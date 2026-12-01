@@ -11,6 +11,7 @@ import { currentRent, money, playerById } from '../gameInfo.js';
 import { createHijackCinematic } from '../cinematic.js';
 import { createBustedCinematic } from '../busted.js';
 import { createGoulagCell } from '../goulagCell.js';
+import { createKamikazeCinematic } from '../kamikaze.js';
 import { THEMES, useThemeId } from '../themes.js';
 import { buildScenery } from '../scenery.js';
 import { makeSkinModel, skinSources } from '../skin3d.js';
@@ -388,6 +389,9 @@ export default function Board3D({ state, positions, onCellClick, highlights, mod
         // la cinématique pilote la caméra
         // la cinématique suit le temps réel, même si l'ordinateur affiche peu d'images par seconde
         w.cineT += Math.min(rawDt, 0.5);
+        // débogage : window.__mqCineAt fait sauter la cinématique à cet instant (en secondes)
+        if (window.__mqCineAt != null) { w.cineT = window.__mqCineAt; window.__mqCineAt = null; }
+        if (window.__mqCineFreeze != null) w.cineT = window.__mqCineFreeze; // et __mqCineFreeze la fige
         if (w.cine.update(w.cineT, Math.min(rawDt, 0.1))) {
           w.cine.dispose();
           w.cine = null;
@@ -506,7 +510,7 @@ export default function Board3D({ state, positions, onCellClick, highlights, mod
         c.mesh.material[2].color.set(hl === 'dim' ? '#4b4b55' : '#ffffff');
         c.group.position.y = CELL_H / 2 + (hl === 'spot' ? 0.12 : 0);
         // pendant la cinématique, les bâtiments visés restent debout jusqu'à l'impact
-        const n = w.cineHotel === c.cell.index ? w.cineHouses : prop?.houses || 0;
+        const n = w.cineKeep?.[c.cell.index] ?? (prop?.houses || 0);
         const civ = civOf(state, prop?.owner);
         if (n !== c.houseCount || civ !== c.civ) { buildHouses(c.houses, n, c.depth, c.houseCount >= 0 && n > c.houseCount, civ); c.houseCount = n; c.civ = civ; }
       }
@@ -577,13 +581,23 @@ export default function Board3D({ state, positions, onCellClick, highlights, mod
       });
       return;
     }
-    w.cineHotel = cinematic.cell;
-    w.cineHouses = cinematic.houses ?? 5;
+    if (cinematic.kind === 'kamikaze') {
+      // les bâtiments soufflés restent debout jusqu'à l'explosion
+      w.cineKeep = Object.fromEntries(cinematic.destroyed.map((d) => [d.cell, d.houses]));
+      w.refresh?.();
+      w.cine = createKamikazeCinematic({
+        scene: w.scene, camera: w.camera, cell: cinematic.cell, cells: cinematic.cells,
+        color: cinematic.color, skin: cinematic.skin, src: cinematic.src, faceSrc: cinematic.faceSrc,
+        onBoom: () => { w.cineKeep = null; w.refresh?.(); cineCueRef.current?.('boom'); },
+      });
+      return;
+    }
+    w.cineKeep = { [cinematic.cell]: cinematic.houses ?? 5 };
     w.refresh?.();
     w.cine = createHijackCinematic({
       scene: w.scene, camera: w.camera, cells: w.cells,
       from: cinematic.from, cell: cinematic.cell, color: cinematic.color,
-      onImpact: () => { w.cineHotel = null; w.refresh?.(); cineCueRef.current?.('impact'); },
+      onImpact: () => { w.cineKeep = null; w.refresh?.(); cineCueRef.current?.('impact'); },
     });
   }, [cinematic?.key]);
 

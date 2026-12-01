@@ -94,6 +94,19 @@ export function RulesSheet({ settings, onClose }) {
           <Section icon="🔀" title="Échange forcé">
             <p>Carte Chance : une de vos villes est échangée au hasard contre celle d’un adversaire.</p>
           </Section>
+          <Section icon="📉" title="Crise des subprimes">
+            <p>Carte Chance : la bourse s’effondre. Pendant {RULES.CRISIS_ROUNDS} tours de table, tous les loyers et la revente des bâtiments sont divisés par 2, et les placements en bourse perdent la moitié de leur valeur.</p>
+          </Section>
+          <Section icon="📈" title="Bourse">
+            <ul>
+              <li>Fermée au début : il faut que la moitié des joueurs votent pour l’ouvrir, et elle reste ouverte jusqu’à la fin de la partie.</li>
+              <li>Placez de l’argent quand vous voulez (minimum {RULES.STOCK_MIN} $). Il est bloqué {RULES.STOCK_LOCK_ROUNDS} tours de table, puis vous le récupérez avec un gain garanti de {Math.round(RULES.STOCK_RATE_MIN * 100)} à {Math.round(RULES.STOCK_RATE_MAX * 100)} %.</li>
+              <li>Sauf si une crise des subprimes tombe : le placement perd la moitié de sa valeur, reste gelé pendant la crise, puis remonte peu à peu jusqu’à votre mise (sans gain). Vous pouvez aussi le revendre à perte tout de suite.</li>
+            </ul>
+          </Section>
+          <Section icon="💣" title="Kamikaze">
+            <p>Carte Chance que l’on garde en main. Si vous faites faillite, vous pouvez tout faire sauter : les bâtiments de votre case et des deux cases voisines sont détruits, quel que soit leur propriétaire.</p>
+          </Section>
           <Section icon="🎰" title="Casino de Macao">
             <p>Choisissez votre jeu et misez la somme de votre choix ({CASINO.MAX_SPINS} parties max par arrêt, tous jeux confondus).</p>
             <ul>

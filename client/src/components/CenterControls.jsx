@@ -6,6 +6,7 @@ import { money, playerById } from '../gameInfo.js';
 import { flagSvg } from '../flags.js';
 import SlotMachine from './SlotMachine.jsx';
 import Roulette from './Roulette.jsx';
+import { CrisisBanner, BankruptButton } from './StockPanel.jsx';
 import { sfx } from '../sound.js';
 
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -117,8 +118,8 @@ export default function CenterControls({ state, me, onLeave, animating, onShowSt
     body = (
       <div className="debt">
         <div>💸 Vous êtes endetté de <b>{money(-meP.money)}</b>.</div>
-        <small>Vendez des bâtiments ou revendez des propriétés à la banque (cliquez sur vos cases), ou déclarez faillite.</small>
-        <button className="btn danger" onClick={() => confirm('Déclarer faillite ?') && act('bankrupt')}>Déclarer faillite</button>
+        <small>Vendez des bâtiments ou revendez des propriétés à la banque (cliquez sur vos cases){meP.investments?.some((i) => i.crashed) ? ', revendez vos placements effondrés' : ''}, ou déclarez faillite.</small>
+        <BankruptButton state={state} me={me} className="btn danger" label={meP.kamikazeCards?.length ? '💣 Déclarer faillite' : 'Déclarer faillite'} />
       </div>
     );
   } else if (animating && state.phase === 'playing') {
@@ -229,6 +230,7 @@ export default function CenterControls({ state, me, onLeave, animating, onShowSt
 
   return (
     <div className="center-controls">
+      <CrisisBanner state={state} />
       {state.phase !== 'ended' && !(t?.pending?.type === 'casino' && !animating) && <Dice turn={t} />}
       {myTurn && state.phase === 'playing' && !state.auction && <div className="your-turn">C’est votre tour !</div>}
       {body}

@@ -32,6 +32,8 @@ export function PlayersPanel({ state, me, onTrade, onHover, hoverPid }) {
                 {p.trafficking && <span title="Transporte de la drogue"> 💊</span>}
                 {p.jailCards.length > 0 && <span title="Carte libéré de prison"> 🎫</span>}
                 {p.specialDice?.length > 0 && <span title={`Dé spécial : ${p.specialDice.join(', ')}`}> 🎲{p.specialDice.join('·')}</span>}
+                {p.kamikazeCards?.length > 0 && <span title="Carte Kamikaze : peut tout faire sauter en faisant faillite"> 💣</span>}
+                {p.investments?.length > 0 && <span title={`Argent placé en bourse : ${p.investments.reduce((s, i) => s + i.amount, 0)} $`}> 📈</span>}
                 {p.status === 'goulag' && <span title="Au goulag"> ⛓️</span>}
                 {p.status === 'eliminated' && <span title="Éliminé"> 💀</span>}
                 {!p.connected && !p.isBot && !p.botControlled && <span title={p.abandonIn != null ? 'Déconnecté : un bot le remplacera à la fin du décompte' : 'Déconnecté'}> 📴</span>}
@@ -45,7 +47,7 @@ export function PlayersPanel({ state, me, onTrade, onHover, hoverPid }) {
             </div>
             <div className="pmoney">
               <div className={p.money < 0 ? 'neg' : ''}>{p.status === 'alive' ? money(p.money) : p.status === 'goulag' ? 'Goulag' : 'Éliminé'}</div>
-              {p.status === 'alive' && <small title="Patrimoine (argent + revente des propriétés et des bâtiments)">≈ {money(p.netWorth)}</small>}
+              {p.status === 'alive' && <small title="Patrimoine (argent + placements + revente des propriétés et des bâtiments)">≈ {money(p.netWorth)}</small>}
             </div>
             {p.id !== me && p.status === 'alive' && playerById(state, me)?.status === 'alive' && state.phase === 'playing' && (
               <button className="btn tiny" title="Proposer un échange" onClick={() => onTrade(p.id)}>🤝</button>

@@ -506,12 +506,65 @@ export function sayMyNameSound({ title = 15.2, duration = 18 } = {}) {
 }
 
 // Son associé à une annonce (bannière d'évènement)
+// Crise des subprimes : orage, cloche de la bourse, krach, puis trombone triste et sanglots
+export function subprimeSound({ crash = 3.4, cry = 5.6, duration = 10.5, strikes = [1.2, 3.4, 6.3, 8.4] } = {}) {
+  const b = bus();
+  const out = b.out;
+  if (!out) return b;
+  // pluie battante tout du long
+  drone({ out, dur: duration, vol: 0.16, type: 'highpass', q: 0.4, points: [[0, 3000, 0], [0.8, 3000, 0.9], [duration - 0.5, 3000, 0.9], [duration, 3000, 0]] });
+  // cloche d'ouverture de la bourse, et le brouhaha de la salle des marchés
+  for (let k = 0; k < 4; k++) tone({ out, at: 0.1 + k * 0.22, f: 1568, dur: 0.2, type: 'triangle', vol: 0.06 });
+  for (let i = 0; i < 30; i++) noise({ out, at: Math.random() * crash, dur: 0.12, vol: 0.04, type: 'bandpass', f: 500 + Math.random() * 900, q: 3 });
+  // le graphique s'effondre : sifflement qui plonge, puis impact
+  tone({ out, at: crash - 1.1, f: 1400, f2: 90, dur: 1.15, type: 'sawtooth', vol: 0.06, lp: 2500 });
+  tone({ out, at: crash, f: 70, f2: 30, dur: 1.2, vol: 0.7 });
+  noise({ out, at: crash, dur: 1.4, vol: 0.6, type: 'lowpass', f: 1800, f2: 120 });
+  // éclairs : craquement sec, puis le tonnerre qui roule
+  for (const at of strikes) {
+    noise({ out, at, dur: 0.12, vol: 0.5, type: 'highpass', f: 2500 });
+    noise({ out, at: at + 0.15, dur: 2.2, vol: 0.55, type: 'lowpass', f: 400, f2: 60, attack: 0.08 });
+    tone({ out, at: at + 0.1, f: 55, f2: 32, dur: 1.8, vol: 0.35, attack: 0.05 });
+  }
+  // trombone triste : « wouah wouah wouah wouaaah »
+  [[311, 0], [294, 0.55], [277, 1.1], [262, 1.65]].forEach(([f, d], k) => {
+    tone({ out, at: cry + d, f, f2: k === 3 ? f * 0.94 : f * 0.97, dur: k === 3 ? 1.4 : 0.48, type: 'sawtooth', vol: 0.09, lp: 900, attack: 0.04 });
+  });
+  // sanglots étouffés
+  for (let i = 0; i < 9; i++) {
+    const at = cry + 0.3 + i * 0.5 + Math.random() * 0.2;
+    tone({ out, at, f: 420 + Math.random() * 120, f2: 300, dur: 0.18, type: 'triangle', vol: 0.05, lp: 1500 });
+  }
+  return b;
+}
+
+// Kamikaze : bips du détonateur de plus en plus rapides, cri, puis l'explosion qui souffle tout
+export function kamikazeSound({ boom = 4.2, duration = 8.5 } = {}) {
+  const b = bus();
+  const out = b.out;
+  if (!out) return b;
+  drone({ out, dur: boom, vol: 0.06, type: 'bandpass', q: 0.7, points: [[0, 200, 0], [0.5, 200, 0.5], [boom - 0.3, 600, 1], [boom, 600, 0]] });
+  for (let t = 0.4, gap = 0.55; t < boom - 0.05; t += gap, gap = Math.max(0.07, gap * 0.82)) {
+    tone({ out, at: t, f: 1760, dur: 0.06, type: 'square', vol: 0.05, lp: 4000 });
+  }
+  // « BANZAÏ ! »
+  tone({ out, at: boom - 1.1, f: 260, f2: 420, dur: 0.9, type: 'sawtooth', vol: 0.07, lp: 1400, attack: 0.04 });
+  // l'explosion : souffle, grondement grave, débris qui retombent
+  noise({ out, at: boom, dur: 2.6, vol: 1, type: 'lowpass', f: 3500, f2: 90 });
+  tone({ out, at: boom, f: 60, f2: 24, dur: 2.2, vol: 0.9 });
+  tone({ out, at: boom + 0.05, f: 120, f2: 40, dur: 1.2, vol: 0.4, type: 'triangle' });
+  for (let i = 0; i < 14; i++) noise({ out, at: boom + 0.8 + Math.random() * 2.5, dur: 0.06, vol: 0.12, type: 'bandpass', f: 1500 + Math.random() * 2500, q: 4 });
+  // sifflement dans les oreilles
+  tone({ out, at: boom + 0.3, f: 3800, dur: Math.max(0.5, duration - boom - 0.8), vol: 0.012, attack: 0.3 });
+  return b;
+}
+
 export function eventSound(type) {
   const fn = {
     card: sfx.card, traffic: sfx.traffic, pot: sfx.pot, swap: sfx.swap, goulag: sfx.goulag,
     fight: sfx.fightStart, goulagWin: sfx.goulagWin, bankrupt: sfx.bankrupt, win: sfx.win,
     trade: sfx.tradeDone, disconnect: sfx.disconnect, reconnect: sfx.reconnect, jail: sfx.refuse,
-    vichyEnd: sfx.chime,
+    vichyEnd: sfx.chime, crisisEnd: sfx.chime, stockOn: sfx.chime, stockGain: sfx.pot,
     pause: () => tone({ f: 523, f2: 330, dur: 0.35, type: 'triangle', vol: 0.12 }), resume: sfx.chime,
   }[type];
   fn?.();

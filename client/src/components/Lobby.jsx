@@ -128,6 +128,9 @@ export default function Lobby({ state, me, onLeave }) {
             <p><b>🏦 Pas d’hypothèque</b> — pour trouver de l’argent, vendez vos bâtiments ou revendez vos propriétés à la banque (moitié du prix).</p>
             <p><b>🤝 Régime de Vichy</b> — carte Chance : vous collaborez avec un joueur tiré au hasard pendant {RULES.VICHY_ROUNDS} tours de table (3 joueurs minimum) : pas de loyer entre vous, vos villes comptent ensemble et vous partagez les loyers encaissés.</p>
             <p><b>🔀 Échange forcé</b> — carte Chance : une de vos villes est échangée au hasard avec celle d’un adversaire.</p>
+            <p><b>📉 Crise des subprimes</b> — carte Chance : loyers et revente des bâtiments divisés par 2 pendant {RULES.CRISIS_ROUNDS} tours de table, et krach de la bourse.</p>
+            <p><b>📈 Bourse</b> — à ouvrir en cours de partie par un vote (la moitié des joueurs) : argent bloqué {RULES.STOCK_LOCK_ROUNDS} tours de table, gain garanti… sauf krach.</p>
+            <p><b>💣 Kamikaze</b> — carte Chance : en faisant faillite, faites sauter les bâtiments de votre case et des deux voisines.</p>
             <RulesButton settings={s} className="btn tiny" label="📜 Fiche complète des règles" />
           </div>
           {isHost ? (

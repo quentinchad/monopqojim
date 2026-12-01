@@ -165,6 +165,17 @@ io.on('connection', (socket) => {
       if (op === 'pos') me.pos = d.pos;
       if (op === 'traffic') me.trafficking = true;
       if (op === 'die') me.specialDice.push(...d.values);
+      if (op === 'kamikaze') {
+        // carte Kamikaze en main, des bâtiments adverses autour du joueur, et une dette pour faire faillite
+        me.kamikazeCards.push('c_kamikaze');
+        const n = game.B.n;
+        for (const k of [-1, 1]) {
+          const i = (me.pos + k + n) % n;
+          if (game.props[i]) Object.assign(game.props[i], { owner: others[0].id, houses: k < 0 ? 5 : 3 });
+        }
+        me.money = -200;
+      }
+      if (op === 'stock') { game.stock = { on: true, votes: new Set() }; }
       if (op === 'hotels') {
         // un adversaire possède toute l'Allemagne avec des hôtels
         for (const i of [16, 18, 19]) Object.assign(game.props[i], { owner: others[0].id, houses: 5 });

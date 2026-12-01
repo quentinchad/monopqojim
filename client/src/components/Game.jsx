@@ -7,6 +7,8 @@ import TradeModal from './TradeModal.jsx';
 import FightOverlay from './FightOverlay.jsx';
 import HijackCinematic from './HijackCinematic.jsx';
 import BustedCinematic from './BustedCinematic.jsx';
+import KamikazeCinematic from './KamikazeCinematic.jsx';
+import StockPanel, { BankruptButton } from './StockPanel.jsx';
 import TradeOfferModal from './TradeOfferModal.jsx';
 import DisconnectBanner from './DisconnectBanner.jsx';
 import ThemePicker from './ThemePicker.jsx';
@@ -16,6 +18,7 @@ import RulesButton from './RulesSheet.jsx';
 import EndGameStats from './EndGameStats.jsx';
 import { HIJACK_DURATION } from '../cinematic.js';
 import { BUSTED_DURATION } from '../busted.js';
+import { KAMIKAZE_DURATION } from '../kamikaze.js';
 import { PlayersPanel, TradesPanel, MyProperties, LogChat } from './Panels.jsx';
 import { useAnimatedPositions, useElementSize, useDisplayedPlayers, useHoldAfterChange } from '../hooks.js';
 import { SLOT_DURATION } from './SlotMachine.jsx';
@@ -29,12 +32,14 @@ const SkinEditor = lazy(() => import('./SkinEditor.jsx'));
 const PodiumCinematic = lazy(() => import('./PodiumCinematic.jsx'));
 const SayMyNameCinematic = lazy(() => import('./SayMyNameCinematic.jsx'));
 const SAY_MY_NAME_MS = 18000;
-const CINEMATICS = ['busted', 'hijack', 'delivery', 'goulag', 'jailVisit', 'vichy'];
+const CINEMATICS = ['busted', 'hijack', 'delivery', 'goulag', 'jailVisit', 'vichy', 'subprime', 'kamikaze'];
 const GoulagCinematic = lazy(() => import('./GoulagCinematic.jsx'));
 const JailVisitCinematic = lazy(() => import('./JailVisitCinematic.jsx'));
 const JAIL_VISIT_MS = 13300; // durée de la cinématique (VISIT_DURATION dans jailVisit.js)
 const VichyCinematic = lazy(() => import('./VichyCinematic.jsx'));
 const VICHY_MS = 9500; // durée de la cinématique (VICHY_DURATION dans vichy.js)
+const SubprimeCinematic = lazy(() => import('./SubprimeCinematic.jsx'));
+const SUBPRIME_MS = 10500; // durée de la cinématique (SUBPRIME_DURATION dans subprime.js)
 const GOULAG_MS = 12200;
 
 // File d'attente des évènements marquants (cartes, détournements, goulag…)
@@ -76,6 +81,8 @@ function useEventQueue(events, paused) {
           : ev?.type === 'goulag' ? GOULAG_MS + 4000
           : ev?.type === 'jailVisit' ? JAIL_VISIT_MS + 4000
           : ev?.type === 'vichy' ? VICHY_MS + 4000
+          : ev?.type === 'subprime' ? SUBPRIME_MS + 4000
+          : ev?.type === 'kamikaze' ? (KAMIKAZE_DURATION + 4) * 1000
           : ev?.type === 'card' ? 6500 : 5000;
     const to = setTimeout(() => remove(activeId), ms);
     return () => clearTimeout(to);
@@ -164,7 +171,7 @@ export default function Game({ state, me, onLeave }) {
     }
   }
   // la cinématique remplace la bannière pour les détournements
-  const cinematic = (event?.type === 'hijack' && event.from != null) || ['busted', 'delivery', 'goulag', 'jailVisit', 'vichy'].includes(event?.type) ? event : null;
+  const cinematic = (event?.type === 'hijack' && event.from != null) || ['busted', 'delivery', 'goulag', 'jailVisit', 'vichy', 'subprime', 'kamikaze'].includes(event?.type) ? event : null;
   // la carte que je dois valider est déjà affichée au centre, avec son bouton
   const myCard = event?.type === 'card' && event.pid === me && state.turn?.pending?.type === 'card';
   const bannerEvent = cinematic || myCard ? null : event;
@@ -234,12 +241,8 @@ export default function Game({ state, me, onLeave }) {
           <button className="btn wide" onClick={() => setTrade(true)}>🤝 Proposer un échange</button>
         )}
         <TradesPanel state={state} me={me} />
-        {playerById(state, me)?.status === 'alive' && state.phase === 'playing' && (
-          <button className="btn ghost danger-text wide" onClick={() => {
-            const goulag = state.settings.goulag && !playerById(state, me).usedGoulag;
-            if (confirm(`Déclarer faillite ? Vos propriétés reviennent à la banque${goulag ? ' et vous partez au goulag' : ' et vous êtes éliminé'}.`)) act('bankrupt');
-          }}>🏳️ Déclarer faillite</button>
-        )}
+        <StockPanel state={state} me={me} />
+        <BankruptButton state={state} me={me} />
         {playerById(state, me) && <button className="btn ghost wide" onClick={() => setSkinOpen(true)}>🎨 Personnaliser mon pion</button>}
         <h4 className="section-title">Mes propriétés</h4>
         <MyProperties state={state} me={me} onCell={setSelected} />
@@ -259,6 +262,12 @@ export default function Game({ state, me, onLeave }) {
       {showStats && state.stats && <EndGameStats state={state} onClose={() => setShowStats(false)} />}
       {cinematic?.type === 'hijack' && <HijackCinematic event={cinematic} state={state} positions={positions} onEnd={nextEvent} />}
       {cinematic?.type === 'busted' && <BustedCinematic event={cinematic} state={state} positions={positions} onEnd={nextEvent} />}
+      {cinematic?.type === 'kamikaze' && <KamikazeCinematic event={cinematic} state={state} positions={positions} onEnd={nextEvent} />}
+      {cinematic?.type === 'subprime' && (
+        <Suspense fallback={<div className="cinematic-overlay"><div className="loading3d">Chargement…</div></div>}>
+          <SubprimeCinematic event={cinematic} state={state} onEnd={nextEvent} />
+        </Suspense>
+      )}
       {cinematic?.type === 'goulag' && (
         <Suspense fallback={<div className="cinematic-overlay"><div className="loading3d">Chargement…</div></div>}>
           <GoulagCinematic event={cinematic} state={state} onEnd={nextEvent} />

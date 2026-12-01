@@ -24,6 +24,8 @@ export const CHANCE_CARDS = [
   { id: 'c_vichy', text: '🤝 Régime de Vichy ! Vous collaborez avec un joueur tiré au hasard : pendant 5 tours de table, vous ne vous payez plus de loyer, vos villes comptent ensemble et vous partagez les loyers encaissés.', action: { kind: 'vichy' } },
   { id: 'c_die', text: '🎲 Dé spécial ! Vous gagnez un dé truqué qui fait toujours {n}. Gardez-le et jouez-le à la place des dés quand vous voulez.', action: { kind: 'specialDie' } },
   { id: 'c_die2', text: '🎲 Un croupier vous glisse un dé pipé qui fait toujours {n}. Jouez-le à la place des dés quand vous voulez.', action: { kind: 'specialDie' } },
+  { id: 'c_subprime', text: '📉 Crise des subprimes ! La bourse s’effondre : pendant 3 tours de table, tous les loyers et la revente des bâtiments sont divisés par 2.', action: { kind: 'subprime' } },
+  { id: 'c_kamikaze', text: '💣 Kamikaze ! Gardez cette carte : si vous faites faillite, vous pourrez tout faire sauter et détruire les bâtiments de votre case et des deux cases voisines.', action: { kind: 'kamikazeCard' } },
   { id: 'c_swap2', text: '🔀 Accord diplomatique imposé ! Échange forcé d’une de vos villes contre celle d’un adversaire.', action: { kind: 'swap' } },
 ];
 

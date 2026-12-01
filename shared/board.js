@@ -17,6 +17,17 @@ export const RULES = {
   HIJACK_PRICE_OWN: 50, // depuis un aéroport que l'on possède
   // Régime de Vichy : durée de l'alliance, en tours de table
   VICHY_ROUNDS: 5,
+  // Crise des subprimes : loyers et ventes de bâtiments divisés par 2, en tours de table
+  CRISIS_ROUNDS: 3,
+  // Bourse (activée par un vote) : argent bloqué quelques tours de table, gain garanti hors crise
+  STOCK_LOCK_ROUNDS: 3,
+  STOCK_RATE_MIN: 0.1,
+  STOCK_RATE_MAX: 0.3,
+  STOCK_MIN: 10,
+  STOCK_CRASH: 0.5, // une crise divise la valeur des placements en cours
+  STOCK_RECOVERY: 0.1, // après la crise, ils remontent de 10 % de la mise par tour de table
+  // Kamikaze : en faisant faillite, on fait sauter les bâtiments de sa case et des cases voisines
+  KAMIKAZE_RANGE: 1,
   // Goulag : argent rendu au gagnant du combat
   GOULAG_RETURN_MONEY: 1000,
   MAX_PLAYERS: 16,

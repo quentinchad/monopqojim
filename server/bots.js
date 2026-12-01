@@ -41,9 +41,27 @@ function raiseFunds(game, p) {
   const withHouses = mine.filter((i) => game.props[i].houses > 0)
     .sort((a, b) => game.props[b].houses - game.props[a].houses);
   for (const i of withHouses) if (tryAct(game, p, { type: 'sell', cell: i })) return true;
+  // placements en bourse effondrés : revendus à perte
+  for (const inv of p.investments || []) if (inv.crashed && tryAct(game, p, { type: 'sellInvestment', id: inv.id })) return true;
   const sellable = [...mine].sort((a, b) => valueFor(game, p, a) - valueFor(game, p, b));
   for (const i of sellable) if (tryAct(game, p, { type: 'sellProperty', cell: i })) return true;
-  return tryAct(game, p, { type: 'bankrupt' });
+  return tryAct(game, p, { type: 'bankrupt', kamikaze: kamikazeWorthIt(game, p) });
+}
+
+// Kamikaze : le bot se fait sauter s'il y a des bâtiments adverses à détruire autour de lui
+function kamikazeWorthIt(game, p) {
+  if (!p.kamikazeCards?.length) return false;
+  const n = game.B.n;
+  return [-1, 0, 1].some((d) => {
+    const prop = game.props[(p.pos + d + n) % n];
+    return prop?.houses > 0 && prop.owner !== p.id;
+  });
+}
+
+// Bourse : quand il est à l'aise, le bot place une partie de son argent
+function tryInvest(game, p) {
+  if (!game.stock?.on || p.money < 900 || (p.investments?.length || 0) >= 2 || Math.random() > 0.15) return false;
+  return tryAct(game, p, { type: 'invest', amount: Math.floor(p.money * 0.2) });
 }
 
 // ---------- échanges & négociation ----------
@@ -271,6 +289,7 @@ export function botStep(game) {
   }
   if (t.phase === 'done') {
     if (tryBuild(game, p)) return true;
+    if (tryInvest(game, p)) return true;
     return tryAct(game, p, { type: 'endTurn' });
   }
   return false;

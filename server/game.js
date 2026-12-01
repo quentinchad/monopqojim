@@ -65,6 +65,8 @@ export class Game {
     this.paused = false;
     this.pause = { votes: new Set(), since: null };
     this.alliances = []; // Régime de Vichy : { a, b, until }
+    this.crisis = null; // crise des subprimes : { until } (en tours de joueur, comme les alliances)
+    this.stock = { on: false, votes: new Set() }; // bourse, activée par un vote des joueurs
     this.decks = { chance: [], chest: [] };
     this.createdAt = Date.now();
     this.version = 0;
@@ -110,7 +112,7 @@ export class Game {
       name: String(name || 'Joueur').trim().slice(0, 20) || 'Joueur',
       color, money: 0, pos: 0,
       jail: { in: false, turns: 0, heavy: false },
-      jailCards: [], specialDice: [], trafficking: false,
+      jailCards: [], specialDice: [], kamikazeCards: [], investments: [], trafficking: false,
       status: 'alive', usedGoulag: false, goulagSince: null, debtCreditor: null, civ: DEFAULT_CIV,
       skin: null, // pion personnalisé : { type, colors, v } (l'image est servie à part, voir skinImage)
     };
@@ -288,6 +290,8 @@ export class Game {
     if (this.stats) { this.stats.turns++; this.snapshot(); }
     this.turnCount = (this.turnCount || 0) + 1;
     this.expireAlliances();
+    this.updateCrisis();
+    this.updateInvestments();
     this.turn = { pid: p.id, phase: 'roll', dice: null, rollId: 0, doubles: 0, extraRoll: false, pending: null, rolled: false };
   }
 
@@ -299,6 +303,7 @@ export class Game {
     if (a.type === 'chat') return this.addChat(pid, a.text);
     if (this.phase !== 'playing') fail('La partie n’est pas en cours');
     if (a.type === 'votePause') return this.actVotePause(p, a.on !== false);
+    if (a.type === 'voteStock') return this.actVoteStock(p, a.on !== false);
     if (this.paused) fail('La partie est en pause');
     if (a.type === 'extendTimeout') return this.actExtendTimeout(p, a.playerId);
     if (this.fight && a.type !== 'fightInput') fail('Un combat du goulag est en cours…');
@@ -320,7 +325,9 @@ export class Game {
       case 'casinoLeave': this.actCasinoLeave(p); break;
       case 'hijack': this.actHijack(p, !!a.accept); break;
       case 'cardOk': this.actCardOk(p); break;
-      case 'bankrupt': this.actBankrupt(p); break;
+      case 'bankrupt': this.actBankrupt(p, !!a.kamikaze); break;
+      case 'invest': this.actInvest(p, a.amount); break;
+      case 'sellInvestment': this.actSellInvestment(p, a.id); break;
       case 'proposeTrade': this.actProposeTrade(p, a); break;
       case 'acceptTrade': this.actAcceptTrade(p, a.id); break;
       case 'declineTrade': this.actDeclineTrade(p, a.id); break;
@@ -575,7 +582,13 @@ export class Game {
     if (cell.type === 'airport') this.offerHijack(p, cell.index);
   }
 
+  // crise des subprimes : tous les loyers sont divisés par 2
   rentFor(index, opts = {}) {
+    const rent = this.baseRent(index, opts);
+    return this.crisis ? Math.floor(rent / 2) : rent;
+  }
+
+  baseRent(index, opts = {}) {
     const cell = this.B.cells[index];
     const prop = this.props[index];
     if (!prop?.owner) return 0;
@@ -878,7 +891,8 @@ export class Game {
     const ids = this.decks[deck];
     const id = ids.shift();
     const card = ALL_CARDS[id];
-    if (card.action.kind !== 'jailCard') ids.push(id);
+    // les cartes que l'on garde retournent dans le paquet une fois utilisées
+    if (card.action.kind !== 'jailCard' && card.action.kind !== 'kamikazeCard') ids.push(id);
     const label = deck === 'chance' ? 'Chance' : 'Caisse de communauté';
     // dé spécial : sa valeur est tirée au moment de la pioche
     const value = card.action.kind === 'specialDie'
@@ -918,6 +932,8 @@ export class Game {
         else this.charge(p, -a.amount, null, true);
         break;
       case 'jailCard': p.jailCards.push(card.id); break;
+      case 'kamikazeCard': p.kamikazeCards.push(card.id); break;
+      case 'subprime': this.startCrisis(p); break;
       case 'jail': this.sendToJail(p, 'card'); break;
       case 'repairs': {
         let total = 0;
@@ -1027,7 +1043,7 @@ export class Game {
     const group = this.B.countryCells[cell.country].map((i) => this.props[i]);
     if (prop.houses < Math.max(...group.map((g) => g.houses))) fail('Vendez uniformément dans le pays');
     prop.houses--;
-    p.money += housePrice(cell) / 2;
+    p.money += this.buildingSaleValue(cell);
     this.addLog(`${p.name} vend un bâtiment à ${cell.name}`, p.id);
     this.clearDebt(p);
   }
@@ -1077,6 +1093,7 @@ export class Game {
   // ---------- faillite & goulag ----------
   netWorth(p) {
     let total = p.money;
+    for (const inv of p.investments || []) total += this.investmentValue(inv);
     for (const [i, prop] of Object.entries(this.props)) {
       if (prop.owner !== p.id) continue;
       const cell = this.B.cells[i];
@@ -1086,14 +1103,49 @@ export class Game {
     return total;
   }
 
-  actBankrupt(p) {
+  actBankrupt(p, kamikaze = false) {
     this.requireAlive(p);
     // faillite volontaire possible à tout moment : sans dette, les biens reviennent à la banque
     if (p.money >= 0) p.debtCreditor = null;
+    if (kamikaze) this.kamikaze(p);
     this.bankrupt(p);
   }
 
+  // Carte Kamikaze : avant de faire faillite, le joueur fait sauter les bâtiments de sa case et des cases voisines
+  kamikaze(p) {
+    const id = p.kamikazeCards.shift();
+    if (!id) fail('Vous n’avez pas de carte Kamikaze');
+    this.decks.chance.push(id);
+    const n = this.B.n;
+    const r = RULES.KAMIKAZE_RANGE;
+    const cells = Array.from({ length: r * 2 + 1 }, (_, k) => (p.pos + k - r + n) % n);
+    const destroyed = [];
+    for (const i of cells) {
+      const prop = this.props[i];
+      if (!prop?.houses) continue;
+      destroyed.push({ cell: i, houses: prop.houses, owner: prop.owner });
+      if (prop.owner && prop.owner !== p.id) this.st(this.player(prop.owner)).hotelsLost++;
+      prop.houses = 0;
+    }
+    const victims = destroyed.filter((d) => d.owner !== p.id);
+    this.st(p).kamikazeKills = victims.length;
+    const names = victims.map((d) => this.B.cells[d.cell].name).join(', ');
+    this.addLog(`💣 ${p.name} se fait sauter${victims.length ? ` et détruit les bâtiments de ${names}` : ', mais il n’y avait rien à détruire autour'} !`, p.id);
+    this.addEvent('kamikaze', {
+      pid: p.id, cells, destroyed,
+      text: victims.length
+        ? `💣 ${p.name} se fait sauter : ${victims.length} ville${victims.length > 1 ? 's' : ''} rasée${victims.length > 1 ? 's' : ''} !`
+        : `💣 ${p.name} se fait sauter… pour rien !`,
+    });
+    this.animUntil = Math.max(this.animUntil || 0, Date.now() + 11000);
+  }
+
   bankrupt(p) {
+    // les placements en bourse sont liquidés à leur valeur du moment
+    for (const inv of p.investments) p.money += Math.floor(this.investmentValue(inv));
+    p.investments = [];
+    for (const id of p.kamikazeCards) this.decks.chance.push(id);
+    p.kamikazeCards = [];
     const creditor = p.debtCreditor ? this.player(p.debtCreditor) : null;
     const toPlayer = creditor && creditor.status === 'alive' ? creditor : null;
     // les bâtiments sont revendus à la banque (moitié du prix) et les propriétés lui reviennent, libres à l'achat ;
@@ -1101,7 +1153,7 @@ export class Game {
     const owned = Object.keys(this.props).filter((i) => this.props[i].owner === p.id).map(Number);
     for (const i of owned) {
       const prop = this.props[i];
-      p.money += (prop.houses * housePrice(this.B.cells[i])) / 2;
+      p.money += prop.houses * this.buildingSaleValue(this.B.cells[i]);
       prop.houses = 0;
       prop.owner = null;
     }
@@ -1301,7 +1353,118 @@ export class Game {
     if (this.phase === 'playing' && !p.isBot && p.status !== 'eliminated' && !p.botControlled) {
       p.abandonAt = Date.now() + this.settings.abandonDelay * 1000;
     }
-    if (this.phase === 'playing') this.checkPauseVotes();
+    if (this.phase === 'playing') { this.checkPauseVotes(); this.checkStockVotes(); }
+  }
+
+  // ---------- crise des subprimes ----------
+  buildingSaleValue(cell) {
+    return (housePrice(cell) / 2) * (this.crisis ? 0.5 : 1);
+  }
+
+  startCrisis(p) {
+    const until = (this.turnCount || 0) + RULES.CRISIS_ROUNDS * this.alive.length;
+    this.crisis = { until: Math.max(this.crisis?.until || 0, until), by: p.id };
+    // la bourse s'effondre : les placements en cours perdent la moitié de leur valeur
+    let crashed = 0;
+    for (const o of this.players) {
+      for (const inv of o.investments) {
+        inv.value = this.investmentValue(inv) * RULES.STOCK_CRASH;
+        inv.crashed = true;
+        crashed++;
+      }
+    }
+    this.addLog(`📉 Crise des subprimes ! Pendant ${RULES.CRISIS_ROUNDS} tours de table, loyers et revente des bâtiments sont divisés par 2${crashed ? ' et les placements en bourse s’effondrent' : ''}`, p.id);
+    this.addEvent('subprime', { pid: p.id, text: '📉 Crise des subprimes : la bourse s’effondre !' });
+    this.animUntil = Math.max(this.animUntil || 0, Date.now() + 12000);
+  }
+
+  updateCrisis() {
+    if (!this.crisis || (this.turnCount || 0) < this.crisis.until) return;
+    this.crisis = null;
+    this.addLog('📈 Fin de la crise des subprimes : les loyers redeviennent normaux');
+    this.addEvent('crisisEnd', { text: '📈 Fin de la crise : les loyers redeviennent normaux' });
+  }
+
+  // ---------- bourse ----------
+  // valeur actuelle d'un placement : sa mise tant qu'il n'a pas subi de krach
+  investmentValue(inv) {
+    return inv.crashed ? inv.value : inv.amount;
+  }
+
+  actVoteStock(p, on) {
+    if (this.phase !== 'playing') fail('La partie n’est pas en cours');
+    if (this.stock.on) fail('La bourse est déjà ouverte');
+    if (p.isBot || p.status === 'eliminated') fail('Seuls les joueurs encore en jeu peuvent voter');
+    if (on) this.stock.votes.add(p.id);
+    else this.stock.votes.delete(p.id);
+    if (!this.checkStockVotes() && on) this.addLog(`📈 ${p.name} vote pour ouvrir la bourse (${this.stock.votes.size}/${this.pauseNeeded()})`, p.id);
+    this.changed();
+  }
+
+  // même règle que la pause : la moitié des joueurs humains connectés
+  checkStockVotes() {
+    if (this.stock.on) return false;
+    const ids = new Set(this.pauseVoters().map((p) => p.id));
+    for (const id of this.stock.votes) if (!ids.has(id)) this.stock.votes.delete(id);
+    if (!this.stock.votes.size || this.stock.votes.size < this.pauseNeeded()) return false;
+    this.stock = { on: true, votes: new Set() };
+    this.addLog(`📈 La bourse est ouverte : chacun peut placer de l’argent pendant ${RULES.STOCK_LOCK_ROUNDS} tours de table`);
+    this.addEvent('stockOn', { text: '📈 La bourse est ouverte !' });
+    return true;
+  }
+
+  actInvest(p, amount) {
+    this.requireAlive(p);
+    if (!this.stock.on) fail('La bourse n’est pas ouverte');
+    amount = Math.floor(+amount);
+    if (!(amount >= RULES.STOCK_MIN)) fail(`Placement minimum : ${RULES.STOCK_MIN} $`);
+    if (amount > p.money) fail('Vous n’avez pas assez d’argent');
+    const rate = RULES.STOCK_RATE_MIN + Math.random() * (RULES.STOCK_RATE_MAX - RULES.STOCK_RATE_MIN);
+    const until = (this.turnCount || 0) + RULES.STOCK_LOCK_ROUNDS * this.alive.length;
+    p.money -= amount;
+    p.investments.push({ id: uid(), amount, rate: Math.round(rate * 100) / 100, at: this.turnCount || 0, until, crashed: false, value: amount });
+    this.st(p).invested = (this.st(p).invested || 0) + amount;
+    this.addLog(`📈 ${p.name} place ${amount} $ en bourse pour ${RULES.STOCK_LOCK_ROUNDS} tours de table`, p.id);
+  }
+
+  // un placement qui a subi le krach peut être revendu à perte, sans attendre qu'il remonte
+  actSellInvestment(p, id) {
+    this.requireAlive(p);
+    const inv = p.investments.find((x) => x.id === id);
+    if (!inv) fail('Placement introuvable');
+    if (!inv.crashed) fail('Ce placement est encore bloqué');
+    const value = Math.floor(inv.value);
+    p.money += value;
+    p.investments = p.investments.filter((x) => x !== inv);
+    this.clearDebt(p);
+    this.addLog(`📉 ${p.name} revend à perte un placement de ${inv.amount} $ : il récupère ${value} $`, p.id);
+  }
+
+  // à chaque tour de joueur : les placements arrivés à échéance rapportent ; après une crise, ils remontent peu à peu
+  updateInvestments() {
+    const perTurn = RULES.STOCK_RECOVERY / Math.max(1, this.alive.length);
+    for (const p of this.players) {
+      if (p.status !== 'alive' || !p.investments.length) continue;
+      p.investments = p.investments.filter((inv) => {
+        if (inv.crashed) {
+          if (this.crisis) return true;
+          inv.value = Math.min(inv.amount, inv.value + inv.amount * perTurn);
+          if (inv.value < inv.amount) return true;
+          p.money += inv.amount;
+          this.clearDebt(p);
+          this.addLog(`📈 Le placement de ${p.name} est remonté : il récupère sa mise de ${inv.amount} $`, p.id);
+          return false;
+        }
+        if ((this.turnCount || 0) < inv.until) return true;
+        const gain = Math.round(inv.amount * inv.rate);
+        p.money += inv.amount + gain;
+        this.st(p).stockGains = (this.st(p).stockGains || 0) + gain;
+        this.clearDebt(p);
+        this.addLog(`📈 Le placement de ${p.name} arrive à échéance : ${inv.amount} $ rapportent ${gain} $ (+${Math.round(inv.rate * 100)} %)`, p.id);
+        this.addEvent('stockGain', { pid: p.id, text: `📈 ${p.name} encaisse ${inv.amount + gain} $ de la bourse (+${gain} $)` });
+        return false;
+      });
+    }
   }
 
   // ---------- pause ----------
@@ -1454,6 +1617,9 @@ export class Game {
       auction: this.auction && { ...this.auction, after: undefined, remaining: this.auction.pausedLeft ?? Math.max(0, this.auction.endsAt - Date.now()) },
       alliances: this.alliances.map((al) => ({ a: al.a, b: al.b, turnsLeft: Math.max(0, al.until - (this.turnCount || 0)) })),
       pause: { on: this.paused, votes: [...this.pause.votes], needed: this.pauseNeeded(), since: this.pause.since },
+      crisis: this.crisis && { turnsLeft: Math.max(0, this.crisis.until - (this.turnCount || 0)) },
+      stock: { on: this.stock.on, votes: [...this.stock.votes], needed: this.pauseNeeded() },
+      turnCount: this.turnCount || 0,
       trades: this.trades,
       log: this.log.slice(-80),
       chat: this.chat.slice(-60),

@@ -475,3 +475,128 @@ if (!stats.botOffers || !stats.botCounters || !stats.botDeals) throw new Error('
   }
   console.log('16 joueurs OK');
 }
+
+// Crise des subprimes, bourse et kamikaze
+{
+  const { RULES, housePrice } = await import('../shared/board.js');
+  const assert = (c, m) => { if (!c) throw new Error(m); };
+  const setup = (n = 3) => {
+    const game = new Game('ECO');
+    const ps = Array.from({ length: n }, (_, i) => game.addPlayer({ name: 'J' + i, token: 't' + i }));
+    game.hostId = ps[0].id;
+    game.start(ps[0].id);
+    return { game, ps: game.players };
+  };
+  // fait passer des tours de table sans jouer (seulement le compteur de tours et ses effets)
+  const rounds = (game, r) => { for (let k = 0; k < r * game.alive.length; k++) game.beginTurn(game.alive[k % game.alive.length]); };
+
+  // crise : loyers ÷ 2 et revente des bâtiments ÷ 2, pendant CRISIS_ROUNDS tours de table
+  {
+    const { game, ps } = setup();
+    const [a, b] = ps;
+    for (const i of game.B.countryCells.usa) Object.assign(game.props[i], { owner: b.id, houses: 2 });
+    const ny = game.B.find('New York');
+    const rent = game.rentFor(ny);
+    game.applyCard(a, { action: { kind: 'subprime' } });
+    assert(game.crisis && game.rentFor(ny) === Math.floor(rent / 2), 'loyer divisé par 2 pendant la crise');
+    assert(game.events.some((e) => e.type === 'subprime'), 'cinématique de la crise');
+    const before = b.money;
+    game.turn.pid = b.id;
+    game.handle(b.id, { type: 'sell', cell: ny });
+    assert(b.money - before === housePrice(game.B.cells[ny]) / 4, 'revente de bâtiment divisée par 2');
+    rounds(game, RULES.CRISIS_ROUNDS);
+    assert(!game.crisis && game.rentFor(ny) === game.baseRent(ny), 'fin de la crise');
+  }
+
+  // bourse : vote de la moitié des joueurs, placement bloqué puis gain garanti
+  {
+    const { game, ps } = setup(4);
+    const [a, b] = ps;
+    let refused = false;
+    try { game.handle(a.id, { type: 'invest', amount: 100 }); } catch { refused = true; }
+    assert(refused, 'placement impossible avant le vote');
+    game.handle(a.id, { type: 'voteStock' });
+    assert(!game.stock.on, '1 vote sur 4 ne suffit pas');
+    game.handle(b.id, { type: 'voteStock' });
+    assert(game.stock.on && game.publicState().stock.on, 'la moitié des votes ouvre la bourse');
+    a.money = 1000;
+    game.handle(a.id, { type: 'invest', amount: 400 });
+    assert(a.money === 600 && a.investments.length === 1, 'argent placé');
+    let locked = false;
+    try { game.handle(a.id, { type: 'sellInvestment', id: a.investments[0].id }); } catch { locked = true; }
+    assert(locked, 'placement bloqué');
+    assert(Math.round(game.netWorth(a)) >= 1000, 'le placement compte dans la fortune');
+    const rate = a.investments[0].rate;
+    rounds(game, RULES.STOCK_LOCK_ROUNDS);
+    assert(!a.investments.length && a.money === 600 + 400 + Math.round(400 * rate) && rate >= RULES.STOCK_RATE_MIN, 'gain à l’échéance');
+
+    // krach : la valeur est divisée par 2, puis remonte après la crise jusqu'à la mise
+    game.handle(a.id, { type: 'invest', amount: 200 });
+    game.applyCard(b, { action: { kind: 'subprime' } });
+    const inv = a.investments[0];
+    assert(inv.crashed && game.investmentValue(inv) === 100, 'krach de la bourse');
+    rounds(game, RULES.CRISIS_ROUNDS);
+    assert(!game.crisis && a.investments.length === 1, 'toujours en attente après la crise');
+    const m = a.money;
+    rounds(game, 6);
+    assert(!a.investments.length && a.money === m + 200, 'remontée jusqu’à la mise');
+
+    // revente à perte d'un placement effondré
+    game.handle(a.id, { type: 'invest', amount: 300 });
+    game.applyCard(b, { action: { kind: 'subprime' } });
+    const m2 = a.money;
+    game.handle(a.id, { type: 'sellInvestment', id: a.investments[0].id });
+    assert(a.money === m2 + 150 && !a.investments.length, 'revente à perte');
+  }
+
+  // kamikaze : bâtiments de sa case et des deux voisines détruits, puis faillite
+  {
+    const { game, ps } = setup();
+    const [a, b] = ps;
+    game.decks.chance = ['c_kamikaze', ...game.decks.chance.filter((x) => x !== 'c_kamikaze')];
+    game.turn.pid = a.id;
+    a.pos = 0;
+    game.drawCard(a, 'chance');
+    game.handle(a.id, { type: 'cardOk' });
+    assert(a.kamikazeCards.length === 1 && !game.decks.chance.includes('c_kamikaze'), 'carte gardée');
+    const n = game.B.n;
+    const ny = game.B.find('New York'); // juste avant Départ
+    const rio = game.B.find('Rio de Janeiro'); // juste après
+    const far = game.B.find('Paris');
+    for (const i of [ny, rio, far]) Object.assign(game.props[i], { owner: b.id, houses: 3 });
+    game.handle(a.id, { type: 'bankrupt', kamikaze: true });
+    assert(game.props[ny].houses === 0 && game.props[rio].houses === 0 && game.props[far].houses === 3, 'trois cases rasées, pas plus');
+    assert(a.status !== 'alive' && game.decks.chance.includes('c_kamikaze'), 'faillite et carte remise dans le paquet');
+    const ev = game.events.find((e) => e.type === 'kamikaze');
+    assert(ev && ev.cells.length === 3 && ev.cells.includes(n - 1) && ev.destroyed.length === 2, 'évènement kamikaze');
+  }
+  console.log('crise / bourse / kamikaze OK');
+}
+
+// Parties de bots avec la bourse ouverte : placements, krachs et kamikazes sans blocage
+{
+  let invested = 0, crises = 0, kamikazes = 0;
+  for (let g = 0; g < 40; g++) {
+    const game = new Game('BRS' + g);
+    game.goulagCinematicMs = 0;
+    for (let i = 0; i < 4; i++) game.addPlayer({ name: 'B' + i, token: null, isBot: true });
+    game.hostId = game.players[0].id;
+    game.start(game.hostId);
+    game.stock = { on: true, votes: new Set() };
+    let now = 0, idle = 0;
+    game.botClock = () => now;
+    for (let k = 0; k < 30000 && game.phase === 'playing'; k++) {
+      now += 1000;
+      if (game.fight) { const f = game.fight; f.stop(); game.endFight(f.ids[0]); continue; }
+      if (game.auction) { game.endAuction(); continue; }
+      if (!botStep(game)) { if (++idle > 5) throw new Error('blocage avec la bourse'); } else idle = 0;
+      for (const p of game.players) if (!Number.isFinite(p.money)) throw new Error('argent invalide');
+    }
+    invested += game.log.filter((l) => l.text.includes('en bourse')).length;
+    crises += game.log.filter((l) => l.text.startsWith('📉 Crise')).length;
+    kamikazes += game.log.filter((l) => l.text.includes('se fait sauter')).length;
+    game.destroy();
+  }
+  if (!invested) throw new Error('les bots ne placent jamais en bourse');
+  console.log('bots en bourse OK :', invested, 'placements,', crises, 'crises,', kamikazes, 'kamikazes');
+}

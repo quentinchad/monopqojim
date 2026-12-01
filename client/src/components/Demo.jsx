@@ -9,6 +9,7 @@ import Board2D from './Board2D.jsx';
 import { useActiveBoard } from '../activeBoard.js';
 import { Dice } from './CenterControls.jsx';
 import HijackCinematic from './HijackCinematic.jsx';
+import KamikazeCinematic from './KamikazeCinematic.jsx';
 import BustedCinematic from './BustedCinematic.jsx';
 import FightOverlay from './FightOverlay.jsx';
 import { EventBanner } from './Game.jsx';
@@ -25,6 +26,7 @@ const PodiumCinematic = lazy(() => import('./PodiumCinematic.jsx'));
 const GoulagCinematic = lazy(() => import('./GoulagCinematic.jsx'));
 const JailVisitCinematic = lazy(() => import('./JailVisitCinematic.jsx'));
 const VichyCinematic = lazy(() => import('./VichyCinematic.jsx'));
+const SubprimeCinematic = lazy(() => import('./SubprimeCinematic.jsx'));
 const Board3D = lazy(() => import('./Board3D.jsx'));
 
 const SayMyNameCinematic = lazy(() => import('./SayMyNameCinematic.jsx'));
@@ -150,6 +152,8 @@ export default function Demo() {
   const [goulag, setGoulag] = useState(null); // { event, state }
   const [visit, setVisit] = useState(null); // { id, skins }
   const [vichy, setVichy] = useState(null); // { id, skins }
+  const [subprime, setSubprime] = useState(null); // { id, characters }
+  const [kamikaze, setKamikaze] = useState(null); // évènement kamikaze + état de la partie après l'explosion
   const [podiumCount, setPodiumCount] = useState(5);
   const [smnColor, setSmnColor] = useState(PLAYER_COLORS[0]);
   const [smn, setSmn] = useState(null);
@@ -198,6 +202,17 @@ export default function Demo() {
     const cell = target >= 0 ? target : CITIES[Math.floor(Math.random() * CITIES.length)].index;
     const victim = makeDemoState(null).props[cell]?.owner;
     setHijack({ id: Date.now(), type: 'hijack', pid: 'me', victim: victim === 'me' ? 'tokyo' : victim, from: airport, cell, houses: DEMO_HOUSES[cell] });
+  }
+
+  // faillite kamikaze sur Venise : la case Chance avant, Venise et Rome sautent
+  function playKamikaze(skin) {
+    const base = makeDemoState(null);
+    const pos = BOARD.findIndex((c) => c.name === 'Venise');
+    const cells = [pos - 1, pos, pos + 1];
+    const destroyed = cells.filter((i) => base.props[i]?.houses).map((i) => ({ cell: i, houses: base.props[i].houses, owner: base.props[i].owner }));
+    for (const d of destroyed) base.props[d.cell].houses = 0;
+    base.players = base.players.map((p) => (p.id === 'me' ? { ...p, pos, skin, status: 'eliminated' } : p));
+    setKamikaze({ event: { id: Date.now(), type: 'kamikaze', pid: 'me', cells, destroyed }, state: { ...base, id: 'DEMO' } });
   }
 
   function nextBanner() {
@@ -318,6 +333,24 @@ export default function Demo() {
         </section>
 
         <section className="panel">
+          <h3>📉 Crise des subprimes (cinématique 3D)</h3>
+          <p className="muted">Carte Chance : orage sur Wall Street, le graphique de la bourse s’effondre et tous les joueurs pleurent. Ensuite, loyers et revente des bâtiments sont divisés par 2 pendant {RULES.CRISIS_ROUNDS} tours de table.</p>
+          <div className="row" style={{ justifyContent: 'flex-start' }}>
+            <button className="btn primary" onClick={() => setSubprime({ id: Date.now(), characters: false })}>▶ Pions classiques</button>
+            <button className="btn" onClick={() => setSubprime({ id: Date.now(), characters: true })}>🎲 Personnages au hasard</button>
+          </div>
+        </section>
+
+        <section className="panel">
+          <h3>💣 Kamikaze (cinématique 3D)</h3>
+          <p className="muted">Carte Chance gardée en main : en faisant faillite, le joueur fait sauter les bâtiments de sa case et des deux cases voisines. Ici, vous êtes sur Venise : Venise et Rome sautent avec vous (la case Chance voisine n’a rien à perdre).</p>
+          <div className="row" style={{ justifyContent: 'flex-start' }}>
+            <button className="btn primary" onClick={() => playKamikaze(null)}>▶ Pion classique</button>
+            <button className="btn" onClick={() => playKamikaze({ ...randomBotSkin(), v: 1 })}>🎲 Personnage au hasard</button>
+          </div>
+        </section>
+
+        <section className="panel">
           <h3>🤝 Régime de Vichy (cinématique 3D)</h3>
           <p className="muted">Carte Chance : deux joueurs scellent leur collaboration par une poignée de main sur le quai de la gare de Montoire, façon actualités d’époque.</p>
           <div className="row" style={{ justifyContent: 'flex-start' }}>
@@ -411,6 +444,13 @@ export default function Demo() {
             state={{ ...boardState, id: 'DEMO', players: boardState.players.map((p) => (p.id === 'me' ? { ...p, skin: goulag.skin } : p)) }} />
         </Suspense>
       )}
+      {subprime && (
+        <Suspense fallback={<div className="cinematic-overlay"><div className="loading3d">Chargement…</div></div>}>
+          <SubprimeCinematic event={{ id: subprime.id, type: 'subprime', pid: 'me' }} onEnd={() => setSubprime(null)}
+            state={{ ...boardState, id: 'DEMO', players: boardState.players.map((p, k) => ({ ...p, skin: subprime.characters ? { ...randomBotSkin(), v: k + 1 } : null })) }} />
+        </Suspense>
+      )}
+      {kamikaze && <KamikazeCinematic event={kamikaze.event} state={kamikaze.state} positions={{}} onEnd={() => setKamikaze(null)} />}
       {vichy && (
         <Suspense fallback={<div className="cinematic-overlay"><div className="loading3d">Chargement…</div></div>}>
           <VichyCinematic event={{ id: vichy.id, type: 'vichy', pid: 'me', partner: 'tokyo' }} onEnd={() => setVichy(null)}
