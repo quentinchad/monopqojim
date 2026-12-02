@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { COUNTRIES } from '../../../shared/board.js';
+import { COUNTRIES, RULES, inheritanceTax } from '../../../shared/board.js';
 import { BOARD } from '../activeBoard.js';
 import { act } from '../net.js';
 import { money, playerById, groupHasBuildings } from '../gameInfo.js';
@@ -84,12 +84,31 @@ export default function TradeModal({ state, me, initialTarget, counter, onClose 
             <Side key={tp.id} state={state} player={tp} side={request} setSide={setRequest} title={`${tp.name} donne`} />
           </div>
         ) : <p>Aucun joueur disponible.</p>}
+        {tp && <InheritanceNote state={state} a={meP} sideA={offer} b={tp} sideB={request} />}
         <p className="note">Les villes d’un pays où il y a des bâtiments ne peuvent pas être échangées.</p>
         <div className="row end">
           <button className="btn ghost" onClick={onClose}>Annuler</button>
           <button className="btn primary" disabled={!tp} onClick={send}>{counter ? 'Envoyer la contre-proposition' : 'Envoyer la proposition'}</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+// Avertissement « héritage » : `a` donne `sideA` et reçoit `sideB` de `b` (et inversement)
+export function InheritanceNote({ state, a, sideA, b, sideB }) {
+  const notes = [
+    { giver: a, heir: b, tax: inheritanceTax(BOARD, state.props, a, sideA, sideB) },
+    { giver: b, heir: a, tax: inheritanceTax(BOARD, state.props, b, sideB, sideA) },
+  ].filter((x) => x.tax > 0);
+  if (!notes.length) return null;
+  return (
+    <div className="inheritance-note">
+      {notes.map(({ giver, heir, tax }) => (
+        <div key={giver.id}>
+          ⚖️ <b>Héritage</b> : {giver.name} cède tous ses biens sans contrepartie. {heir.name} paiera <b>{money(tax)}</b> de droits de succession ({Math.round(RULES.INHERITANCE_TAX * 100)} % de ce qu’il reçoit).
+        </div>
+      ))}
     </div>
   );
 }

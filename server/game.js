@@ -1,6 +1,6 @@
 import {
   RULES, CASINO, COUNTRIES, AIRPORT_RENTS, PLAYER_COLORS, boardFor,
-  housePrice, casinoPayout, resaleValue, ROULETTE, rouletteColor, validRouletteBet, roulettePayout, rouletteBetLabel, SPECIAL_DIE,
+  housePrice, casinoPayout, resaleValue, inheritanceTax, ROULETTE, rouletteColor, validRouletteBet, roulettePayout, rouletteBetLabel, SPECIAL_DIE,
 } from '../shared/board.js';
 import { CHANCE_CARDS, CHEST_CARDS } from '../shared/cards.js';
 import { Fight } from './fight.js';
@@ -1318,6 +1318,11 @@ export class Game {
     const from = this.player(t.from);
     this.validateSide(from, t.offer);
     this.validateSide(p, t.request);
+    // tout céder sans contrepartie : c'est un héritage, celui qui reçoit paie des droits de succession
+    const taxes = [
+      { heir: p, giver: from, tax: inheritanceTax(this.B.cells, this.props, from, t.offer, t.request) },
+      { heir: from, giver: p, tax: inheritanceTax(this.B.cells, this.props, p, t.request, t.offer) },
+    ].filter((x) => x.tax > 0);
     const move = (src, dst, o) => {
       src.money -= o.money; dst.money += o.money;
       for (const i of o.props) this.props[i].owner = dst.id;
@@ -1332,7 +1337,16 @@ export class Game {
     this.addLog(`🤝 ${p.name} accepte l’échange de ${from.name}`, p.id);
     this.st(p).trades++;
     this.st(from).trades++;
-    this.addEvent('trade', { text: `🤝 Échange conclu entre ${from.name} et ${p.name}` });
+    if (!taxes.length) {
+      this.addEvent('trade', { text: `🤝 Échange conclu entre ${from.name} et ${p.name}` });
+      return;
+    }
+    for (const { heir, giver, tax } of taxes) {
+      this.st(heir).taxes += tax;
+      this.addLog(`⚖️ ${giver.name} lègue tous ses biens à ${heir.name} : c’est un héritage, ${heir.name} paie ${tax} $ de droits de succession (${Math.round(RULES.INHERITANCE_TAX * 100)} %)`, heir.id);
+      this.addEvent('inheritance', { pid: heir.id, text: `⚖️ Héritage : ${heir.name} reçoit les biens de ${giver.name} et paie ${tax} $ de droits de succession` });
+      this.charge(heir, tax, null, true);
+    }
   }
 
   actDeclineTrade(p, id) {

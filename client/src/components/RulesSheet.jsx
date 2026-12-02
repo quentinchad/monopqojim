@@ -68,6 +68,7 @@ export function RulesSheet({ settings, onClose }) {
               <li>Proposez à tout moment des villes, des aéroports, des compagnies et de l’argent à un autre joueur.</li>
               <li>On peut échanger même avec un solde négatif, tant qu’on a l’argent qu’on propose.</li>
               <li>Les échanges en cours entre les autres joueurs sont visibles dans le panneau des échanges.</li>
+              <li>Héritage : céder tout ce qu’on possède (au moins {Math.round(RULES.INHERITANCE_SHARE * 100)} % de son argent et de ses propriétés) sans rien recevoir en retour compte comme une succession. Celui qui reçoit paie {Math.round(RULES.INHERITANCE_TAX * 100)} % de droits de succession sur ce qu’il reçoit.</li>
             </ul>
           </Section>
           <Section icon="🔨" title="Enchères" off={!settings ? false : !s.auction}>

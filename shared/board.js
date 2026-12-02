@@ -30,6 +30,9 @@ export const RULES = {
   KAMIKAZE_RANGE: 1,
   // Caisse de communauté : une bande de chauves vous détrousse pour payer leurs frais de coiffeur
   BALD_STEAL: 200,
+  // Héritage : céder (presque) tout ce qu'on a sans rien recevoir en échange est taxé comme une succession
+  INHERITANCE_SHARE: 0.9, // part de ses biens à partir de laquelle c'est un héritage
+  INHERITANCE_TAX: 0.2, // droits de succession payés par celui qui reçoit
   // Goulag : argent rendu au gagnant du combat
   GOULAG_RETURN_MONEY: 1000,
   MAX_PLAYERS: 16,
@@ -268,6 +271,19 @@ export function housePrice(cell) {
 // Prix de revente d'une propriété à la banque
 export function resaleValue(cell) {
   return Math.round((cell.price || 0) * RULES.RESALE_RATIO);
+}
+
+// Droits de succession d'un côté d'un échange (0 si ce n'est pas un héritage).
+// `side` : ce que `giver` donne ; `back` : ce qu'il reçoit en retour. C'est un héritage quand il ne reçoit rien
+// et cède au moins INHERITANCE_SHARE de ce qu'il possède (argent + prix des propriétés).
+export function inheritanceTax(cells, props, giver, side, back) {
+  if (!giver || back.money || back.props.length || back.cards) return 0;
+  const value = (list) => list.reduce((s, i) => s + (cells[i]?.price || 0), 0);
+  const given = side.money + value(side.props);
+  const owned = Object.keys(props).map(Number).filter((i) => props[i]?.owner === giver.id);
+  const worth = Math.max(0, giver.money) + value(owned);
+  if (given <= 0 || given < worth * RULES.INHERITANCE_SHARE) return 0;
+  return Math.round(given * RULES.INHERITANCE_TAX);
 }
 
 // Distance circulaire minimale entre deux cases

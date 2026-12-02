@@ -6,6 +6,7 @@ import { money, playerById } from '../gameInfo.js';
 import { flagSvg } from '../flags.js';
 import { sfx } from '../sound.js';
 import Avatar from './Avatar.jsx';
+import { InheritanceNote } from './TradeModal.jsx';
 
 // Rouvre la fenêtre d'une proposition reçue (bouton « Voir » du panneau des échanges)
 export const openTradeOffer = (id) => window.dispatchEvent(new CustomEvent('mq-open-trade', { detail: id }));
@@ -90,6 +91,7 @@ export default function TradeOfferModal({ state, me, paused, onCounter }) {
           <div className="trade-arrow">⇄</div>
           <OfferSide state={state} side={trade.request} title="Vous donnez" receiver={trade.from} tone="loss" />
         </div>
+        <InheritanceNote state={state} a={from} sideA={trade.offer} b={playerById(state, me)} sideB={trade.request} />
         <div className="row to-actions">
           <button className="btn primary big" onClick={() => act('acceptTrade', { id: trade.id })}>✓ Accepter</button>
           <button className="btn big" onClick={() => { close(); onCounter(trade); }}>💬 Négocier</button>

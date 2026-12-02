@@ -140,12 +140,20 @@ export function LogChat({ state, me }) {
   const [text, setText] = useState('');
   const [seenChat, setSeenChat] = useState(state.chat.length);
   const listRef = useRef(null);
+  // défile tout seul vers la dernière ligne, sauf si le joueur est remonté lire l'historique
+  const stick = useRef(true);
   const items = tab === 'log' ? state.log : state.chat;
+  const lastId = items[items.length - 1]?.id;
   useEffect(() => {
     const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (el && stick.current) el.scrollTop = el.scrollHeight;
     if (tab === 'chat') setSeenChat(state.chat.length);
-  }, [items.length, tab]);
+  }, [lastId, tab]);
+  useEffect(() => { stick.current = true; }, [tab]);
+  const onScroll = (e) => {
+    const el = e.currentTarget;
+    stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  };
   const unread = Math.max(0, state.chat.length - seenChat);
   const send = () => {
     if (!text.trim()) return;
@@ -158,7 +166,7 @@ export function LogChat({ state, me }) {
         <button className={tab === 'log' ? 'active' : ''} onClick={() => setTab('log')}>Journal</button>
         <button className={tab === 'chat' ? 'active' : ''} onClick={() => setTab('chat')}>Chat {unread > 0 && <span className="badge">{unread}</span>}</button>
       </div>
-      <div className="lc-list" ref={listRef}>
+      <div className="lc-list" ref={listRef} onScroll={onScroll}>
         {tab === 'log'
           ? state.log.map((l) => {
             const p = l.pid && playerById(state, l.pid);

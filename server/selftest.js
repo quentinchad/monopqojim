@@ -624,3 +624,44 @@ if (!stats.botOffers || !stats.botCounters || !stats.botDeals) throw new Error('
   assert(p.money === -50, 'rien à voler quand on est dans le négatif');
   console.log('chauves OK');
 }
+
+// Héritage : tout céder sans contrepartie est taxé chez celui qui reçoit ; un vrai échange ne l'est pas
+{
+  const { RULES } = await import('../shared/board.js');
+  const assert = (c, m) => { if (!c) throw new Error(m); };
+  const setup = () => {
+    const game = new Game('HER');
+    const a = game.addPlayer({ name: 'A', token: 'a' });
+    const b = game.addPlayer({ name: 'B', token: 'b' });
+    game.hostId = a.id;
+    game.start(a.id);
+    game.settings.freeParkingPot = true;
+    return { game, a: game.player(a.id), b: game.player(b.id) };
+  };
+  {
+    const { game, a, b } = setup();
+    const ny = game.B.find('New York');
+    game.props[ny].owner = a.id;
+    a.money = 600;
+    b.money = 1000;
+    const pot = game.pot;
+    game.handle(a.id, { type: 'proposeTrade', to: b.id, offer: { money: 600, props: [ny], cards: 0 }, request: { money: 0, props: [], cards: 0 } });
+    game.handle(b.id, { type: 'acceptTrade', id: game.trades[0].id });
+    const tax = Math.round((600 + 400) * RULES.INHERITANCE_TAX);
+    assert(b.money === 1000 + 600 - tax && game.props[ny].owner === b.id, `droits de succession (${b.money})`);
+    assert(game.pot === pot + tax && game.events.some((e) => e.type === 'inheritance'), 'taxe dans la cagnotte et annonce');
+  }
+  {
+    // un cadeau partiel ou un vrai échange n'est pas un héritage
+    const { game, a, b } = setup();
+    a.money = 1000;
+    b.money = 1000;
+    game.handle(a.id, { type: 'proposeTrade', to: b.id, offer: { money: 300, props: [], cards: 0 }, request: { money: 0, props: [], cards: 0 } });
+    game.handle(b.id, { type: 'acceptTrade', id: game.trades[0].id });
+    assert(b.money === 1300, 'cadeau partiel non taxé');
+    game.handle(a.id, { type: 'proposeTrade', to: b.id, offer: { money: 700, props: [], cards: 0 }, request: { money: 10, props: [], cards: 0 } });
+    game.handle(b.id, { type: 'acceptTrade', id: game.trades[0].id });
+    assert(b.money === 1300 + 700 - 10, 'échange avec contrepartie non taxé');
+  }
+  console.log('héritage OK');
+}
