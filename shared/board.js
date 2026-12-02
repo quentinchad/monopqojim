@@ -24,6 +24,7 @@ export const RULES = {
   STOCK_RATE_MIN: 0.1,
   STOCK_RATE_MAX: 0.3,
   STOCK_MIN: 10,
+  STOCK_MAX_ACTIVE: 3, // placements en cours maximum par joueur
   STOCK_CRASH: 0.5, // une crise divise la valeur des placements en cours
   STOCK_RECOVERY: 0.1, // après la crise, ils remontent de 10 % de la mise par tour de table
   // Kamikaze : en faisant faillite, on fait sauter les bâtiments de sa case et des cases voisines

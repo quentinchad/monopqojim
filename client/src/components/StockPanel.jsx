@@ -45,6 +45,7 @@ export default function StockPanel({ state, me }) {
   const invs = meP.investments || [];
   const alive = meP.status === 'alive';
   const max = Math.max(0, Math.floor(meP.money));
+  const full = invs.length >= RULES.STOCK_MAX_ACTIVE;
   const clamp = (v) => Math.max(0, Math.min(max, Math.floor(+v || 0)));
   return (
     <div className={`stock-panel ${state.crisis ? 'in-crisis' : ''}`}>
@@ -54,9 +55,10 @@ export default function StockPanel({ state, me }) {
           <div className="stock-invest">
             <input type="number" min={RULES.STOCK_MIN} max={max} value={amount} onChange={(e) => setAmount(clamp(e.target.value))} />
             <button className="btn tiny" onClick={() => setAmount(clamp(max / 2))}>½</button>
-            <button className="btn primary" disabled={amount < RULES.STOCK_MIN || amount > max}
+            <button className="btn primary" disabled={full || amount < RULES.STOCK_MIN || amount > max}
               onClick={() => act('invest', { amount })}>Placer</button>
           </div>
+          {full && <small className="stock-full">Maximum {RULES.STOCK_MAX_ACTIVE} placements en cours : attendez qu’un arrive à échéance.</small>}
           <small className="muted">
             Bloqué {RULES.STOCK_LOCK_ROUNDS} tours de table, puis +{Math.round(RULES.STOCK_RATE_MIN * 100)} à +{Math.round(RULES.STOCK_RATE_MAX * 100)} % garantis… sauf krach.
           </small>

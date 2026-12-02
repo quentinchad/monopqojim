@@ -1448,6 +1448,7 @@ export class Game {
     this.requireAlive(p);
     if (!this.stock.on) fail('La bourse n’est pas ouverte');
     amount = Math.floor(+amount);
+    if (p.investments.length >= RULES.STOCK_MAX_ACTIVE) fail(`Maximum ${RULES.STOCK_MAX_ACTIVE} placements en cours : attendez qu’un placement arrive à échéance`);
     if (!(amount >= RULES.STOCK_MIN)) fail(`Placement minimum : ${RULES.STOCK_MIN} $`);
     if (amount > p.money) fail('Vous n’avez pas assez d’argent');
     const rate = RULES.STOCK_RATE_MIN + Math.random() * (RULES.STOCK_RATE_MAX - RULES.STOCK_RATE_MIN);

@@ -101,7 +101,7 @@ export function RulesSheet({ settings, onClose }) {
           <Section icon="📈" title="Bourse">
             <ul>
               <li>Fermée au début : il faut que la moitié des joueurs votent pour l’ouvrir, et elle reste ouverte jusqu’à la fin de la partie.</li>
-              <li>Placez de l’argent quand vous voulez (minimum {RULES.STOCK_MIN} $). Il est bloqué {RULES.STOCK_LOCK_ROUNDS} tours de table, puis vous le récupérez avec un gain garanti de {Math.round(RULES.STOCK_RATE_MIN * 100)} à {Math.round(RULES.STOCK_RATE_MAX * 100)} %.</li>
+              <li>Placez de l’argent quand vous voulez (minimum {RULES.STOCK_MIN} $, le montant que vous voulez), avec au plus {RULES.STOCK_MAX_ACTIVE} placements en cours en même temps. Il est bloqué {RULES.STOCK_LOCK_ROUNDS} tours de table, puis vous le récupérez avec un gain garanti de {Math.round(RULES.STOCK_RATE_MIN * 100)} à {Math.round(RULES.STOCK_RATE_MAX * 100)} %.</li>
               <li>Sauf si une crise des subprimes tombe : le placement perd la moitié de sa valeur, reste gelé pendant la crise, puis remonte peu à peu jusqu’à votre mise (sans gain). Vous pouvez aussi le revendre à perte tout de suite.</li>
             </ul>
           </Section>

@@ -522,6 +522,12 @@ if (!stats.botOffers || !stats.botCounters || !stats.botDeals) throw new Error('
     a.money = 1000;
     game.handle(a.id, { type: 'invest', amount: 400 });
     assert(a.money === 600 && a.investments.length === 1, 'argent placé');
+    game.handle(a.id, { type: 'invest', amount: 10 });
+    game.handle(a.id, { type: 'invest', amount: 10 });
+    let capped = false;
+    try { game.handle(a.id, { type: 'invest', amount: 10 }); } catch { capped = true; }
+    assert(capped && a.investments.length === 3, 'au plus 3 placements en cours');
+    a.investments.splice(1); a.money = 600;
     let locked = false;
     try { game.handle(a.id, { type: 'sellInvestment', id: a.investments[0].id }); } catch { locked = true; }
     assert(locked, 'placement bloqué');
